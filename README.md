@@ -1,117 +1,116 @@
-# 📉 Customer Churn Prediction Model
+# Customer Churn Prediction (Telecom)
 
-> Predict which telecom customers are likely to churn using Machine Learning (Random Forest & XGBoost)
+Predicting which telecom customers are likely to leave, using Random Forest and XGBoost on the Kaggle Telco Customer Churn dataset (7,043 customers).
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?style=flat-square&logo=python)
-![Scikit-learn](https://img.shields.io/badge/Scikit--learn-1.3+-orange?style=flat-square)
-![XGBoost](https://img.shields.io/badge/XGBoost-2.0+-red?style=flat-square)
-![Accuracy](https://img.shields.io/badge/Accuracy-87%25-green?style=flat-square)
+![Scikit-learn](https://img.shields.io/badge/Scikit--learn-1.3-orange?style=flat-square)
+![XGBoost](https://img.shields.io/badge/XGBoost-2.0-red?style=flat-square)
 
 ---
 
-## 🎯 Project Overview
+## Results
 
-Customer churn is one of the biggest challenges in the telecom industry. This project builds a **binary classification model** to predict whether a customer will churn (leave) or stay, enabling businesses to take proactive retention actions.
+Both models were tuned with `GridSearchCV` (5-fold stratified CV, optimising ROC-AUC) and evaluated on a held-out 20% test set of 1,409 customers that was never resampled.
 
-**Key Results:**
-- ✅ 87% Accuracy
-- ✅ ROC-AUC Score: ~0.92
-- ✅ Handles class imbalance using SMOTE
-- ✅ Feature Importance visualised
+| Model | Accuracy | ROC-AUC | Churn recall | Churn precision |
+|---|---|---|---|---|
+| Random Forest | 76.93% | 0.828 | 0.59 | 0.56 |
+| **XGBoost (best)** | **78.00%** | **0.834** | **0.60** | **0.58** |
+
+**How to read this:**
+- 26.5% of customers churned, so a model that predicted "stays" for everyone would score 73.5% accuracy. ROC-AUC and churn recall are the more meaningful measures here.
+- XGBoost catches **60% of customers who actually churned**, and 58% of the customers it flags really do churn.
+
+![ROC curves](reports/figures/roc_auc_curves.png)
+![Confusion matrices](reports/figures/confusion_matrices.png)
 
 ---
 
-## 📁 Project Structure
+## Key findings
+
+**Contract type is the strongest churn driver.** It accounts for about a third of XGBoost's feature importance, and the churn rates are very different:
+
+| Contract | Churn rate |
+|---|---|
+| Month-to-month | 42.7% |
+| One year | 11.3% |
+| Two year | 2.8% |
+
+Internet service type, paperless billing, payment method and online security were the next most important features.
+
+**Business implication:** month-to-month customers are where retention effort pays off most. Offers that move them onto annual contracts, or bundle add-ons such as online security, target the highest-risk group.
+
+![Churn by contract](reports/figures/churn_by_contract.png)
+![Feature importance](reports/figures/feature_importance_xgboost.png)
+
+---
+
+## Approach
+
+1. **EDA:** churn distribution, numeric feature distributions by churn, churn by contract, correlation heatmap
+2. **Cleaning:** converted `TotalCharges` to numeric and filled the 11 blank values (new customers with 0 tenure) with the median
+3. **Feature engineering:** `AvgMonthlyCharges` (TotalCharges ÷ tenure) and `IsLongTermCustomer` (tenure > 24 months)
+4. **Encoding and scaling:** binary mapping, label encoding for multi-class columns, `StandardScaler` fitted on training data only
+5. **Class imbalance:** SMOTE applied to the **training set only**, after the train/test split
+6. **Modelling:** Random Forest and XGBoost, each tuned with GridSearchCV
+7. **Evaluation:** accuracy, ROC-AUC, classification report, confusion matrices, ROC curves, feature importance
+
+---
+
+## Limitations and next steps
+
+- **The cross-validation ROC-AUC (about 0.93) is optimistic.** SMOTE was applied before cross-validation, so synthetic samples leak across the CV folds. The held-out test score of 0.834 is the honest figure. Putting SMOTE inside an `imblearn` pipeline would fix this.
+- Label encoding gives the multi-class columns an artificial order. One-hot encoding would be cleaner, though tree models are fairly robust to it.
+- The model uses the default 0.5 decision threshold. Tuning the threshold to the cost of a missed churner versus an unnecessary retention offer would make it more useful in practice.
+- Possible extensions: SHAP explanations per customer, and a logistic regression baseline for interpretability.
+
+---
+
+## Repository structure
 
 ```
 customer-churn-prediction/
-│
-├── data/
-│   └── telco_churn.csv          # Dataset (Kaggle Telco Customer Churn)
-│
-├── notebooks/
-│   └── churn_prediction.ipynb   # Main Jupyter Notebook (full analysis)
-│
-├── src/
-│   ├── data_preprocessing.py    # Data cleaning & feature engineering
-│   ├── train_model.py           # Model training (RF + XGBoost)
-│   └── evaluate_model.py        # Evaluation metrics & plots
-│
+├── churn_prediction.ipynb   # Full analysis: EDA → modelling → evaluation
+├── telco_churn.csv          # Dataset (Kaggle Telco Customer Churn)
+├── data_preprocessing.py    # Cleaning, encoding, feature engineering, split + SMOTE
+├── train_model.py           # Random Forest and XGBoost training with GridSearchCV
+├── evaluate_model.py        # Metrics and plotting helpers
 ├── models/
-│   └── best_model.pkl           # Saved trained model
-│
-├── reports/
-│   └── figures/                 # All saved plots/charts
-│
-├── requirements.txt             # Python dependencies
-└── README.md
+│   ├── best_model.pkl       # Trained XGBoost model
+│   └── scaler.pkl           # Fitted StandardScaler
+├── reports/figures/         # Saved charts
+└── requirements.txt
 ```
 
----
-
-## 📊 Dataset
-
-**Source:** [Kaggle - Telco Customer Churn](https://www.kaggle.com/datasets/blastchar/telco-customer-churn)
-
-| Feature | Description |
-|---|---|
-| `customerID` | Unique customer identifier |
-| `tenure` | Months with the company |
-| `MonthlyCharges` | Monthly bill amount |
-| `TotalCharges` | Total amount charged |
-| `Contract` | Month-to-month / One year / Two year |
-| `Churn` | **Target**: Yes / No |
-
-> 📥 Download from Kaggle and place in `data/telco_churn.csv`
+The `.py` files contain reusable functions mirroring the notebook steps. The notebook is the main entry point.
 
 ---
 
-## ⚙️ Installation & Setup
+## How to run
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/BSsangani/customer-churn-prediction.git
 cd customer-churn-prediction
 
-# 2. Create virtual environment (optional but recommended)
 python -m venv venv
-source venv/bin/activate        # Mac/Linux
-venv\Scripts\activate           # Windows
+source venv/bin/activate        # Windows: venv\Scripts\activate
 
-# 3. Install dependencies
 pip install -r requirements.txt
-
-# 4. Download dataset from Kaggle and place in data/ folder
-
-# 5. Run the Jupyter Notebook
-jupyter notebook notebooks/churn_prediction.ipynb
+jupyter notebook churn_prediction.ipynb
 ```
 
----
-
-## 🚀 Models Used
-
-| Model | Accuracy | ROC-AUC |
-|---|---|---|
-| Random Forest | ~85% | ~0.90 |
-| XGBoost | ~87% | ~0.92 |
+The dataset is included in the repo. The original is available on [Kaggle](https://www.kaggle.com/datasets/blastchar/telco-customer-churn).
 
 ---
 
-## 🛠️ Tech Stack
+## Tech stack
 
-- **Language:** Python 3.10+
-- **ML:** Scikit-learn, XGBoost
-- **Data:** Pandas, NumPy
-- **Visualization:** Matplotlib, Seaborn
-- **Imbalance Handling:** imbalanced-learn (SMOTE)
-- **Model Saving:** Joblib
+Python · Pandas · NumPy · Scikit-learn · XGBoost · imbalanced-learn (SMOTE) · Matplotlib · Seaborn · Joblib
 
 ---
 
-## 👤 Author
+## Author
 
-**Bhavin Sangani**  
-MSc Data Analytics – De Montfort University  
-📧 bhavinsangani8070@gmail.com  
-🔗 [LinkedIn](https://linkedin.com/in/bhavin-sangani) | [GitHub](https://github.com/BSsangani)
+**Bhavin Sangani**, MSc Data Analytics, De Montfort University
+📧 bhavinsangani8070@gmail.com
+[LinkedIn](https://linkedin.com/in/bhavin-sangani) · [GitHub](https://github.com/BSsangani)
